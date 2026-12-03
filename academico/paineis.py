@@ -248,11 +248,11 @@ def agenda(request):
     """GET /api/agenda/?ano=2026 (&aluno=ID): eventos do calendário + prazos de tarefas e provas.
 
     Cada item: {data, fim, titulo, tipo}. tipo: feriado, ferias, recesso, planejamento,
-    prova, aula (sábado letivo) ou tarefa.
+    prova, aula (sábado letivo), tarefa ou olimpiada (dia da prova das olimpíadas da escola).
     """
     usuario = request.user
     ano = ano_pedido(request)
-    escola, turmas = None, Turma.objects.none()
+    escola, turmas, matricula = None, Turma.objects.none(), None
     if usuario.perfil in (Perfil.ALUNO, Perfil.RESPONSAVEL):
         matricula = aluno_pedido(request).matricula_atual()
         if matricula:
@@ -276,8 +276,33 @@ def agenda(request):
         itens.append({"data": tarefa.prazo, "fim": None, "tipo": "tarefa",
                       "titulo": f"{tarefa.materia}: {tarefa.titulo}" + (
                           f" ({nome_turma(tarefa.turma)})" if usuario.perfil == Perfil.PROFESSOR else "")})
+    if escola:
+        itens += olimpiadas_na_agenda(escola, ano, matricula)
     itens.sort(key=lambda item: item["data"])
     return Response(itens)
+
+
+def olimpiadas_na_agenda(escola, ano, matricula=None):
+    """Dia da prova de cada olimpíada que a escola cadastrou no ano (tipo "olimpiada").
+
+    Com matrícula (aluno/responsável): só as olimpíadas abertas à série do aluno,
+    e o título avisa quando ele já está inscrito.
+    """
+    from olimpiadas.models import Olimpiada  # import aqui dentro (evita ciclo entre apps)
+
+    serie_id = None
+    if matricula is not None:
+        serie_id = matricula.turma.serie_id if matricula.turma_id else matricula.serie_id
+    itens = []
+    for olimpiada in Olimpiada.objects.filter(escola=escola, ano_letivo=ano).prefetch_related("series"):
+        titulo = f"Prova: {olimpiada.nome}"
+        if matricula is not None:
+            if not olimpiada.aceita_serie(serie_id):
+                continue
+            if olimpiada.participacoes.filter(aluno_id=matricula.aluno_id).exists():
+                titulo += " (você está inscrito)"
+        itens.append({"data": olimpiada.data_prova, "fim": None, "titulo": titulo, "tipo": "olimpiada"})
+    return itens
 
 
 # ------------------------------------------------------------------------ professor

@@ -81,7 +81,8 @@ Todos pedem login (cabeçalho `Authorization: Bearer <token>`), menos o login e 
 |---|---|
 | `POST /api/auth/login/` | `{"username", "password"}` → tokens + dados do usuário |
 | `POST /api/auth/refresh/` | `{"refresh"}` → novo token de acesso |
-| `GET /api/auth/eu/` | quem está logado |
+| `POST /api/auth/sair/` | `{"refresh"}` → cancela o token de renovação (botão Sair) |
+| `GET /api/auth/eu/` | quem está logado (o React confere ao abrir o site) |
 | `GET /api/opcoes/` | listas de escolha (turnos, tipos de ato, cargas...) |
 | `/api/regionais/` `/api/municipios/` `/api/escolas/` `/api/cursos/` `/api/series/` `/api/materias/` `/api/turmas/` | DIES. A regional da escola vem do município (os 75 de Sergipe já vêm cadastrados, cada um na sua DRE) |
 | `GET /api/escolas/rede/` | tela "Escolas da rede" (lista e mapa): contato, localização, cursos e as séries com os turnos para todos; alunos, turmas e servidores só para a gestão |
@@ -125,6 +126,19 @@ as turmas e o horário dele.
 A escola cuida só dos alunos, matrículas, horários e merenda dela. O professor só lança
 aula, chamada, nota, tarefa e plano nas turmas e matérias da sua lotação. O aluno vê só
 o que é dele, e o responsável só o dos filhos.
+
+## Segurança do login
+
+- **Senha com hash (hashlib).** O banco nunca guarda a senha, só o hash PBKDF2-HMAC-SHA256
+  (1,5 milhão de repetições, sal aleatório por senha), calculado com `hashlib.pbkdf2_hmac`
+  em `contas/senhas.py` (`PASSWORD_HASHERS` no settings). Vale pra todas as senhas: login,
+  `criar_acesso` e a senha do pedido de matrícula pela internet.
+  Pra ver na prática: `python manage.py ver_senha aluno1 --testar`.
+- **Token curto.** Acesso vale 30 minutos e renovação 8 horas. O botão Sair cancela a renovação
+  (`token_blacklist`), então nem uma cópia dela funciona mais.
+- **Nada sensível no endereço.** A senha só vai no corpo do POST; o endereço do site só tem o nome
+  da tela (`#/notas`). Abrir esse endereço em outro navegador cai no login.
+- **Limite de tentativas.** 10 logins por minuto por endereço de internet (`429` depois disso).
 
 ## Regras de negócio
 
