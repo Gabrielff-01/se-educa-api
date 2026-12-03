@@ -5,6 +5,7 @@ from rest_framework.test import APITestCase
 
 from academico.models import Matricula
 from contas.models import Usuario
+from rede.models import Serie
 
 from .models import Olimpiada
 
@@ -111,3 +112,24 @@ class OlimpiadaTest(APITestCase):
         # A escola1 é avisada das matrículas pela internet que chegaram para ela.
         self.entrar("escola1")
         self.assertTrue(any(n["tipo"] == "inscricao" for n in self.client.get("/api/notificacoes/").data))
+
+    def test_prova_aparece_no_calendario(self):
+        """A prova da olimpíada entra em /api/agenda/ (tipo "olimpiada"), marcando quem já se inscreveu."""
+        olimpiada = self.nova(nome="Olimpíada de Química", data_prova="2026-11-20")
+        self.entrar("escola1")
+        agenda = self.client.get("/api/agenda/?ano=2026").data
+        self.assertIn({"data": "2026-11-20", "fim": None, "titulo": "Prova: Olimpíada de Química", "tipo": "olimpiada"},
+                      [{**item, "data": str(item["data"])} for item in agenda])
+
+        self.entrar("aluno1")
+        self.client.post(f"/api/olimpiadas/{olimpiada['id']}/inscrever/")
+        titulos = [item["titulo"] for item in self.client.get("/api/agenda/?ano=2026").data if item["tipo"] == "olimpiada"]
+        self.assertIn("Prova: Olimpíada de Química (você está inscrito)", titulos)
+
+        # Olimpíada só para outra série não aparece no calendário do aluno.
+        aluno = Matricula.objects.get(aluno__usuario__username="aluno1", situacao="confirmada", ano_letivo=2026)
+        outra = Serie.objects.exclude(pk=aluno.turma.serie_id).first()
+        self.nova(nome="Olimpíada só de outra série", series=[outra.pk])
+        self.entrar("aluno1")
+        titulos = [item["titulo"] for item in self.client.get("/api/agenda/?ano=2026").data]
+        self.assertNotIn("Prova: Olimpíada só de outra série", titulos)
