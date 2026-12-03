@@ -57,6 +57,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     # Bibliotecas de fora
     "rest_framework",
+    "rest_framework_simplejwt.token_blacklist",  # lista de "crachás" cancelados (botão Sair)
     "corsheaders",
     # Apps do SE Educa
     "contas",
@@ -126,6 +127,17 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
 
+# Como a senha é guardada: o primeiro da lista cria as senhas novas; os outros só servem
+# pra reconhecer senhas antigas em outros formatos. O nosso faz a conta com o hashlib
+# (PBKDF2 + HMAC-SHA256, 1,5 milhão de repetições, sal aleatório). Explicação em contas/senhas.py.
+PASSWORD_HASHERS = [
+    "contas.senhas.SenhaComHashlib",
+    "django.contrib.auth.hashers.PBKDF2SHA1PasswordHasher",
+    "django.contrib.auth.hashers.Argon2PasswordHasher",
+    "django.contrib.auth.hashers.BCryptSHA256PasswordHasher",
+    "django.contrib.auth.hashers.ScryptPasswordHasher",
+]
+
 # Usuário customizado do SE Educa (precisa existir ANTES da primeira migration)
 AUTH_USER_MODEL = "contas.Usuario"
 
@@ -170,14 +182,20 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "EXCEPTION_HANDLER": "config.api.tratar_erros",
     # Limite de pedidos de matrícula pela internet (sem login) por endereço de internet.
-    "DEFAULT_THROTTLE_RATES": {"inscricao": "20/hour", "identificar": "60/hour"},
+    # "login": no máximo 10 tentativas de senha por minuto do mesmo endereço (contra robô adivinhando senha).
+    "DEFAULT_THROTTLE_RATES": {"inscricao": "20/hour", "identificar": "60/hour", "login": "10/minute"},
 }
 
-# Token JWT ("crachá"): o de acesso vale 8 horas, um turno de trabalho.
-# O de renovação vale 7 dias e serve pra pegar um novo de acesso sem digitar a senha.
+# Token JWT ("crachá"):
+# - o de ACESSO vai em todo pedido e vale só 30 minutos. Se alguém copiar, ele logo deixa de valer;
+# - o de RENOVAÇÃO serve pra pegar um novo de acesso sem digitar a senha e vale 8 horas
+#   (um turno de trabalho). Depois disso, só entrando de novo com a senha.
+# - no botão Sair, o de renovação vai pra lista de cancelados (token_blacklist) e não renova mais.
+# Nenhum dos dois leva a senha: eles só dizem "este é o usuário 7" com uma assinatura feita
+# com a SECRET_KEY, que ninguém consegue falsificar sem ela.
 SIMPLE_JWT = {
-    "ACCESS_TOKEN_LIFETIME": timedelta(hours=8),
-    "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=30),
+    "REFRESH_TOKEN_LIFETIME": timedelta(hours=8),
 }
 
 
@@ -199,3 +217,7 @@ if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
+    # O Render já obriga HTTPS. O HSTS avisa o navegador pra NUNCA tentar http:// nesta API
+    # (assim a senha e o crachá nunca passam abertos pela rede).
+    SECURE_HSTS_SECONDS = 60 * 60 * 24 * 30  # 30 dias
+    SECURE_CONTENT_TYPE_NOSNIFF = True

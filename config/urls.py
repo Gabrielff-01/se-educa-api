@@ -7,7 +7,6 @@
 from django.contrib import admin
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
-from rest_framework_simplejwt.views import TokenRefreshView
 
 from academico import paineis
 from academico.views import (
@@ -25,7 +24,7 @@ from academico.views import (
 )
 from auditoria.views import RegistroViewSet
 from calendario.views import CalendarioLetivoViewSet, EventoViewSet
-from contas.views import EuView, LoginView
+from contas.views import EuView, LoginView, RenovarView, SairView
 from documentos.views import DocumentoViewSet
 from inscricoes.views import InscricaoViewSet, identificar
 from olimpiadas.views import OlimpiadaViewSet
@@ -100,7 +99,8 @@ urlpatterns = [
     path("", inicio),
     path("admin/", admin.site.urls),
     path("api/auth/login/", LoginView.as_view()),
-    path("api/auth/refresh/", TokenRefreshView.as_view()),
+    path("api/auth/refresh/", RenovarView.as_view()),
+    path("api/auth/sair/", SairView.as_view()),
     path("api/auth/eu/", EuView.as_view()),
     path("api/auth/identificar/", identificar),
     path("api/opcoes/", opcoes),
