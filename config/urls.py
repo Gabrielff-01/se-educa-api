@@ -28,6 +28,7 @@ from contas.views import EuView, LoginView, RenovarView, SairView
 from documentos.views import DocumentoViewSet
 from inscricoes.views import InscricaoViewSet, identificar
 from olimpiadas.views import OlimpiadaViewSet
+from biblioteca.views import ObraViewSet
 from rede.views import (
     CursoViewSet,
     EscolaViewSet,
@@ -92,6 +93,7 @@ router.register("documentos", DocumentoViewSet, basename="documento")
 router.register("inscricoes", InscricaoViewSet, basename="inscricao")
 # Olimpíadas escolares (a escola organiza; o aluno se inscreve)
 router.register("olimpiadas", OlimpiadaViewSet, basename="olimpiada")
+router.register("obras", ObraViewSet, basename="obra")  # biblioteca de acesso livre (domínio público)
 # Transporte escolar (a escola cadastra as rotas e põe os alunos)
 router.register("rotas", RotaViewSet, basename="rota")
 
