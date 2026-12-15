@@ -71,6 +71,7 @@ INSTALLED_APPS = [
     "documentos",
     "inscricoes",
     "olimpiadas",
+    "biblioteca",
     "transporte",
 ]
 
